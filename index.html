@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>9th Floor Daily Compliance Log</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+
+  <style>
+    :root{
+      --bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#687386;--line:#d7dee8;
+      --primary:#1e5fae;--primary-dark:#164779;--good:#1f7a48;--warn:#a65f00;--bad:#b42318;
+      --soft:#eef5ff;--am:#b8b8b8;--pm:#7ec4e1;--night:#df9adb;--shadow:0 8px 24px rgba(28,53,81,.08)
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    .screen-only{display:block}
+    .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+    .topbar-inner{max-width:1500px;margin:auto;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .brand h1{margin:0;font-size:1.25rem}.brand small{color:var(--muted)}
+    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 12px;border-radius:9px;font-weight:750}
+    .btn:hover{box-shadow:0 4px 12px rgba(0,0,0,.07)}
+    .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+    .btn.success{background:var(--good);border-color:var(--good);color:#fff}
+    .btn.danger{color:var(--bad)}
+    .status{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;background:#f2f4f7;font-size:.8rem;font-weight:800}
+    .dot{width:8px;height:8px;border-radius:50%;background:#f59e0b}.status.online .dot{background:#22c55e}
+    .shell{max-width:1500px;margin:18px auto 40px;padding:0 18px}
+    .view-tabs{display:flex;gap:8px;margin-bottom:14px}
+    .view-tab{flex:1;border:1px solid var(--line);background:#fff;padding:11px 14px;border-radius:11px;font-weight:850}
+    .view-tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
+    .setup{background:#fff8e7;border:1px solid #efd28e;color:#704900;padding:11px 13px;border-radius:10px;margin-bottom:14px;font-size:.85rem;line-height:1.45}
+    .setup code{background:rgba(255,255,255,.7);padding:2px 5px;border-radius:5px}
+    .hidden{display:none!important}
+    .auth-card{max-width:560px;margin:36px auto;padding:22px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+    .auth-card h2{margin:0 0 6px}.auth-card p{color:var(--muted);line-height:1.5;margin:0 0 16px}
+    .auth-grid{display:grid;gap:12px}.auth-message{min-height:20px;margin-top:10px;color:var(--bad);font-size:.84rem;font-weight:700}
+    .signed-in-user{font-size:.78rem;color:var(--muted);font-weight:750;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .meta,.card{background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}
+    .meta{padding:14px;display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+    .field label{display:block;color:var(--muted);font-size:.76rem;font-weight:850;margin-bottom:5px}
+    .control{width:100%;border:1px solid #ccd5e0;border-radius:8px;background:#fff;padding:8px 9px;color:var(--ink);outline:none}
+    .control:focus,.cell-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,95,174,.1)}
+    .shift-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+    .shift-tab{flex:1;min-width:140px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px;font-weight:850}
+    .shift-tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
+    .card{overflow:hidden;margin-bottom:14px}
+    .card-head{padding:12px 14px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,var(--soft),#fff);display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .card-head h2,.card-head h3{margin:0;font-size:1rem}.hint{font-size:.77rem;color:var(--muted)}
+    .pad{padding:14px}
+    .table-wrap{overflow-x:auto}
+    table.ui-table{border-collapse:collapse;width:100%;min-width:930px}
+    table.ui-table th,table.ui-table td{border:1px solid var(--line);padding:6px;text-align:center;vertical-align:middle}
+    table.ui-table th{background:#f7f9fc;font-size:.76rem}
+    table.ui-table td:first-child,table.ui-table th:first-child{text-align:left}
+    table.ui-table td:first-child{font-weight:680;min-width:285px}
+    .cell-input{width:100%;min-width:60px;border:1px solid #d5dbe4;border-radius:6px;padding:6px;text-align:center;outline:none}
+    .remarks{min-width:150px;text-align:left}
+.nurse-assigned-row td{background:#fff9df}.nurse-assigned-row td:first-child{font-weight:900}.nurse-assigned-row .hint{margin-top:3px;line-height:1.25}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .checks{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px}
+    textarea.control{min-height:80px;resize:vertical}
+    .tracking-card{padding:12px 14px;background:#f8fbff;border-bottom:1px solid var(--line);display:grid;grid-template-columns:2fr 1fr;gap:10px}
+    .footer-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
+
+    #reportView{display:none}
+    .report-controls{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:10px;padding:14px;margin-bottom:14px}
+    .summary-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+    .metric{padding:15px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+    .metric .label{font-size:.75rem;color:var(--muted);font-weight:850}.metric .value{font-size:1.65rem;font-weight:900;margin-top:3px}
+    .metric .sub{font-size:.75rem;color:var(--muted);margin-top:2px}
+    .report-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    .chart-box{height:330px;padding:14px}
+    .chart-title{font-weight:850;margin-bottom:8px}
+    .svg-chart{width:100%;height:280px;display:block}
+    .report-table{width:100%;border-collapse:collapse;min-width:720px}
+    .report-table th,.report-table td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;font-size:.84rem}
+    .report-table th{background:#f7f9fc;font-size:.76rem;text-transform:uppercase;letter-spacing:.03em}
+    .score-pill{display:inline-block;min-width:58px;text-align:center;padding:4px 8px;border-radius:999px;font-weight:850;font-size:.78rem}
+    .score-good{background:#e8f5ed;color:#17613a}.score-warn{background:#fff4df;color:#8a5200}.score-bad{background:#fdeceb;color:#9d2117}
+    .empty{padding:30px;text-align:center;color:var(--muted)}
+    .method-note{font-size:.8rem;color:var(--muted);line-height:1.5;padding:10px 14px;background:#f9fafb;border-top:1px solid var(--line)}
+    .trend-controls{display:grid;grid-template-columns:minmax(240px,1.4fr) minmax(160px,.6fr);gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:#fbfcfe}
+    .trend-legend{font-size:.76rem;color:var(--muted);line-height:1.45}
+    .trend-badge{display:inline-block;padding:3px 7px;border-radius:999px;background:#eef5ff;color:#164779;font-weight:800;font-size:.72rem}
+    .na-badge{display:inline-block;min-width:38px;text-align:center;padding:3px 7px;border-radius:999px;background:#fff4df;color:#8a5200;font-weight:850;font-size:.75rem}
+    .trend-up{color:#17613a;font-weight:850}.trend-down{color:#9d2117;font-weight:850}.trend-flat{color:#667085;font-weight:850}
+    .report-section-title{padding:12px 14px 0;font-size:.82rem;font-weight:900;color:#344054;text-transform:uppercase;letter-spacing:.04em}
+    .toast{position:fixed;right:18px;bottom:18px;z-index:100;background:#172033;color:#fff;padding:10px 13px;border-radius:9px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:370px;font-size:.84rem}
+    .toast.show{opacity:1;transform:translateY(0)}
+
+    #printSheets{display:none}
+    .print-page{font-family:Arial,Helvetica,sans-serif;color:#000}
+    .print-title{text-align:center;font-family:"Times New Roman",serif;font-size:15pt;font-weight:700;margin:0 0 2mm}
+    .print-meta{display:flex;justify-content:space-between;align-items:flex-end;font-size:9.4pt;margin-bottom:3mm}
+    .print-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.65pt;line-height:1.05}
+    .print-table th,.print-table td{border:.65pt solid #000;padding:.55mm 1.1mm;vertical-align:middle;font-weight:400}
+    .print-table th{text-align:center}
+    .print-table .indicator{text-align:left}
+    .print-table .center{text-align:center}
+    .print-table .shift-head{font-size:9pt;text-align:center;padding:.65mm}
+    .print-table .am-fill{background:#b8b8b8}
+    .print-table .pm-fill{background:#7ec4e1}
+    .print-table .night-fill{background:#df9adb}
+    .print-notes{font-size:9pt;margin-top:1mm;line-height:1.25}
+    .print-complaint{white-space:nowrap;margin:.7mm 0}
+    .line-fill{display:inline-block;border-bottom:.7pt solid #000;vertical-align:baseline}
+    .full-line{border-bottom:.7pt solid #000;height:4mm;margin-top:-1mm}
+    .check-row{display:grid;grid-template-columns:1fr 1fr;gap:8mm;align-items:end}
+    .check-left{white-space:nowrap}.check-right{text-align:center;white-space:nowrap}
+    .print-spacer{height:6mm}
+
+    @media(max-width:1000px){
+      .meta{grid-template-columns:repeat(2,1fr)}.grid-2,.report-grid{grid-template-columns:1fr}
+      .checks{grid-template-columns:1fr 1fr}.summary-cards{grid-template-columns:repeat(2,1fr)}
+      .report-controls{grid-template-columns:1fr 1fr}
+    }
+    @media(max-width:620px){
+      .shell{padding:0 10px}.topbar-inner{padding:10px}.meta,.report-controls{grid-template-columns:1fr}
+      .checks,.tracking-card,.trend-controls{grid-template-columns:1fr}.summary-cards{grid-template-columns:1fr 1fr}
+      .toolbar .btn{padding:8px 9px}
+    }
+
+    @page{size:A4 portrait;margin:7.62mm 12.7mm}
+    @media print{
+      body{background:#fff}
+      body.print-daily .screen-only,body.print-daily #dailyView,body.print-daily #reportView{display:none!important}
+      body.print-daily #printSheets{display:block!important}
+      body.print-daily .print-page{height:282mm;page-break-after:always}
+      body.print-daily .print-page:last-child{page-break-after:auto}
+      body.print-report .topbar,body.print-report .view-tabs,body.print-report #dailyView,body.print-report .setup,
+      body.print-report .report-controls .btn,body.print-report .footer-actions{display:none!important}
+      body.print-report #reportView{display:block!important}
+      body.print-report .shell{max-width:none;margin:0;padding:0}
+      body.print-report .card,body.print-report .metric{box-shadow:none}
+      body.print-report .chart-box{height:280px}
+      body.print-report .svg-chart{height:230px}
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar screen-only">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>9th Floor Daily Compliance Log</h1>
+        <small>Daily documentation and monthly nurse progress monitoring</small>
+      </div>
+      <div class="toolbar">
+        <span id="syncStatus" class="status"><span class="dot"></span><span>Connecting…</span></span>
+        <span id="authUser" class="signed-in-user hidden"></span>
+        <button id="logoutBtn" class="btn hidden" onclick="signOutUser()">Sign out</button>
+        <button class="btn data-action" onclick="loadDaily()">Load</button>
+        <button class="btn primary data-action" onclick="saveLog()">Save Shift</button>
+        <button class="btn data-action" onclick="printDaily()">Print Daily Form</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell screen-only">
+    <div id="cloudSetup" class="setup hidden">
+      <strong>Supabase setup is not complete.</strong> Open <code>config.js</code>, add your Supabase Project URL and publishable/anon key, then reload this page. Until then, entries are saved only on this device.
+    </div>
+
+    <section id="authCard" class="auth-card hidden">
+      <h2>Staff sign in</h2>
+      <p>Sign in with the account created by your Supabase administrator. This protects the online compliance records from public editing.</p>
+      <form class="auth-grid" onsubmit="signInUser(event)">
+        <div class="field"><label>Email</label><input id="loginEmail" class="control" type="email" autocomplete="username" required placeholder="staff@example.com"></div>
+        <div class="field"><label>Password</label><input id="loginPassword" class="control" type="password" autocomplete="current-password" required placeholder="Password"></div>
+        <button id="loginBtn" class="btn primary" type="submit">Sign in</button>
+      </form>
+      <div id="authMessage" class="auth-message" role="alert"></div>
+    </section>
+
+    <div id="mainTabs" class="view-tabs hidden">
+      <button id="dailyViewTab" class="view-tab active" onclick="switchView('daily')">Daily Compliance Log</button>
+      <button id="reportViewTab" class="view-tab" onclick="switchView('report')">Monthly Nurse Report</button>
+    </div>
+    
+    <section id="dailyView" style="display:none">
+      <div class="meta">
+        <div class="field"><label>Area</label><input id="area" class="control" value="9TH MW"></div>
+        <div class="field"><label>Date</label><input id="logDate" class="control" type="date"></div>
+        <div class="field"><label>Prepared by</label><input id="preparedBy" class="control" placeholder="Staff name"></div>
+        <div class="field"><label>Employee / ID</label><input id="employeeId" class="control" placeholder="Optional"></div>
+        <div class="field"><label>Unit / Hospital</label><input id="facility" class="control" placeholder="Facility name"></div>
+      </div>
+
+      <div class="shift-tabs">
+        <button class="shift-tab active" data-shift="am" onclick="switchShift('am')">AM Shift</button>
+        <button class="shift-tab" data-shift="pm" onclick="switchShift('pm')">PM Shift</button>
+        <button class="shift-tab" data-shift="night" onclick="switchShift('night')">Night Shift</button>
+      </div>
+
+      <div id="shiftContainer"></div>
+
+      <div class="footer-actions">
+        <button class="btn" onclick="duplicatePrevious()">Copy Previous Shift</button>
+        <button class="btn success" onclick="saveLog()">Save Current Shift</button>
+      </div>
+    </section>
+
+    <section id="reportView">
+      <div class="card report-controls">
+        <div class="field"><label>Month</label><input id="reportMonth" class="control" type="month"></div>
+        <div class="field"><label>Area</label><input id="reportArea" class="control" value="9TH MW"></div>
+        <div class="field"><label>Nurse filter</label><select id="reportNurse" class="control"><option value="">All nurses</option></select></div>
+        <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+          <button class="btn primary" onclick="loadMonthlyReport()">Refresh</button>
+          <button class="btn" onclick="printMonthly()">Print Report</button>
+        </div>
+      </div>
+
+      <div class="summary-cards">
+        <div class="metric"><div class="label">NURSES TRACKED</div><div class="value" id="metricNurses">0</div><div class="sub">From the Nurse assigned row</div></div>
+        <div class="metric"><div class="label">ROOM ASSIGNMENTS</div><div class="value" id="metricLogs">0</div><div class="sub">Nurse-room assignments tracked</div></div>
+        <div class="metric"><div class="label">AVG. DOCUMENTATION</div><div class="value" id="metricAverage">0%</div><div class="sub">Across assigned nurse-room records</div></div>
+        <div class="metric"><div class="label">COMPLETE LOGS</div><div class="value" id="metricComplete">0</div><div class="sub">Assigned-room score ≥ 90%</div></div>
+        <div class="metric"><div class="label">NURSING ASSISTANTS TRACKED</div><div class="value" id="metricNursingAssistants">0</div><div class="sub">Unique names from Nursing Assistant on Duty</div></div>
+      </div>
+
+      <div class="report-grid">
+        <div class="card chart-box">
+          <div class="chart-title">Average assigned-room documentation by nurse</div>
+          <div id="nurseChart"></div>
+        </div>
+        <div class="card chart-box">
+          <div class="chart-title">Daily documentation trend</div>
+          <div id="dailyChart"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Clinical Activity Trend Explorer</h3><span class="hint">Daily clinical totals and Nursing Assistant coverage</span></div>
+        <div class="trend-controls">
+          <div class="field"><label>Trend metric</label><select id="trendMetric" class="control"></select></div>
+          <div class="trend-legend"><span class="trend-badge">Trend</span> Room indicators follow the selected nurse's assigned rooms when a nurse filter is used. Patient Care / Monitoring, Transport, and Conductions remain unit-wide because the daily form does not assign those fields to a specific nurse.</div>
+        </div>
+        <div class="report-grid" style="padding:14px;margin-bottom:0">
+          <div class="chart-box" style="padding:0"><div class="chart-title" id="activityTrendTitle">Selected clinical metric</div><div id="activityTrendChart"></div></div>
+          <div class="chart-box" style="padding:0"><div class="chart-title">Daily Nursing Assistant coverage</div><div id="nursingAssistantTrendChart"></div></div>
+        </div>
+        <div class="table-wrap"><table class="report-table" id="selectedTrendTable"></table></div>
+        <div class="method-note"><strong>Nursing Assistant tracking:</strong> the monthly report reads the <strong>Nursing Assistant on Duty</strong> field from each AM, PM, and Night shift. One name per field is recommended; if more than one Nursing Assistant is on duty, separate names with a semicolon.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Monthly Clinical Trend Summary</h3><span class="hint">Requested room, monitoring, transport, and conduction trends</span></div>
+        <div class="table-wrap"><table class="report-table" id="clinicalTrendSummaryTable"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Nursing Assistant Monthly Summary</h3><span class="hint">Duty coverage by Nursing Assistant</span></div>
+        <div class="table-wrap"><table class="report-table" id="nursingAssistantSummaryTable"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Nurse Monthly Summary</h3><span class="hint">Progress by nurse</span></div>
+        <div class="table-wrap"><table class="report-table" id="nurseSummaryTable"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Daily Nurse / Room Detail</h3><span class="hint">Date-by-date assigned-room audit trail</span></div>
+        <div class="table-wrap"><table class="report-table" id="dailyDetailTable"></table></div>
+        <div class="method-note">
+          <strong>How the score is calculated:</strong> the nurse is identified automatically from the <strong>Nurse assigned</strong> row under rooms 901–906.
+          The nurse's score is based on completion of the room-specific indicator cells for the room(s) assigned to that nurse. This is a <em>documentation-completion score</em>, not a rating of clinical care.
+          Shift-wide transport, monitoring, complaints, and verification fields remain part of the daily form but are not attributed to one nurse. Nursing Assistant duty coverage is tracked separately from the <strong>Nursing Assistant on Duty</strong> field for each shift.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="printSheets"></div>
+  <div id="toast" class="toast screen-only"></div>
+
+<script>
+const ROOMS=["901","902","903","904","905","906"];
+const SHIFTS=["am","pm","night"];
+const SHIFT_LABEL={am:"AM Shift",pm:"PM Shift",night:"Night Shift"};
+const SHIFT_PRINT={am:"Am shift nurse",pm:"Pm shift nurse",night:"Night shift nurse"};
+
+const MAIN_BASE=[
+  "No. of Patients per room",
+  "No. pt per room admitted/trans-in",
+  "No. pt patients discharge per room completed health teaching",
+  "Doctors order facilitated",
+  "No. of patients medication prepared and administered",
+  "Nursing procedures performed (BT, NGT and IFC insertion) and monitored/ assisted",
+  "Endorsed on time",
+  "Nurse assigned"
+];
+const MAIN_NIGHT=[
+  "No. of Patients per room",
+  "No. of patients per room admitted/trans-in",
+  "No. of patients discharge per room completed health teaching",
+  "Doctors order facilitated",
+  "No. of patients medication prepared and administered",
+  "No. of RIS Made",
+  "Nursing procedures performed (BT, NGT and IFC insertion) and monitored/ assisted",
+  "Endorsed on time",
+  "Nurse assigned"
+];
+const MONITORING=[
+  {indicator:"Linen change/ Bed turning",monitor:"CBG"},
+  {indicator:"Patient assisted in ADLs",monitor:"V/S"},
+  {indicator:"Oxygen charges",monitor:"I&O"},
+  {indicator:"Charges made",monitor:""},
+  {indicator:"Admission Charges",monitor:""}
+];
+const TRANSPORT=["Heart station","Imaging","Operating Room"];
+const CONDUCTION=["Discharged","Expired","transferred"];
+
+// Monthly clinical trend definitions. Room indicators can be attributed to the nurse assigned to each room.
+const TREND_DEFS=[
+  {id:"patients_per_room",group:"Room indicators",label:"No. of Patients per room",type:"room",keys:[keySafe("No. of Patients per room")]},
+  {id:"admitted_trans_in",group:"Room indicators",label:"No. pt per room admitted/trans-in",type:"room",keys:[keySafe("No. pt per room admitted/trans-in"),keySafe("No. of patients per room admitted/trans-in")]},
+  {id:"discharge_health_teaching",group:"Room indicators",label:"No. pt patients discharge per room completed health teaching",type:"room",keys:[keySafe("No. pt patients discharge per room completed health teaching"),keySafe("No. of patients discharge per room completed health teaching")]},
+  {id:"doctors_order",group:"Room indicators",label:"Doctors order facilitated",type:"room",keys:[keySafe("Doctors order facilitated")]},
+  {id:"medication_admin",group:"Room indicators",label:"No. of patients medication prepared and administered",type:"room",keys:[keySafe("No. of patients medication prepared and administered")]},
+  {id:"nursing_procedures",group:"Room indicators",label:"Nursing procedures performed (BT, NGT and IFC insertion) and monitored/ assisted",type:"room",keys:[keySafe("Nursing procedures performed (BT, NGT and IFC insertion) and monitored/ assisted")]},
+
+  {id:"care_linen",group:"Patient Care",label:"Linen change / Bed turning — # of Patients",type:"monitorPatients",index:0},
+  {id:"care_adl",group:"Patient Care",label:"Patient assisted in ADLs — # of Patients",type:"monitorPatients",index:1},
+  {id:"care_oxygen",group:"Patient Care",label:"Oxygen charges — # of Patients",type:"monitorPatients",index:2},
+  {id:"care_charges",group:"Patient Care",label:"Charges made — # of Patients",type:"monitorPatients",index:3},
+  {id:"care_admission_charges",group:"Patient Care",label:"Admission Charges — # of Patients",type:"monitorPatients",index:4},
+
+  {id:"monitor_cbg",group:"Monitoring",label:"CBG monitoring — Q1 + Q4 + Q8",type:"monitorQs",index:0},
+  {id:"monitor_vs",group:"Monitoring",label:"V/S monitoring — Q1 + Q4 + Q8",type:"monitorQs",index:1},
+  {id:"monitor_io",group:"Monitoring",label:"I&O monitoring — Q1 + Q4 + Q8",type:"monitorQs",index:2},
+
+  {id:"transport_heart_wc",group:"Transport",label:"Heart station — Wheelchair",type:"transport",index:0,field:"wheelchair"},
+  {id:"transport_heart_st",group:"Transport",label:"Heart station — Stretcher",type:"transport",index:0,field:"stretcher"},
+  {id:"transport_imaging_wc",group:"Transport",label:"Imaging — Wheelchair",type:"transport",index:1,field:"wheelchair"},
+  {id:"transport_imaging_st",group:"Transport",label:"Imaging — Stretcher",type:"transport",index:1,field:"stretcher"},
+  {id:"transport_or_wc",group:"Transport",label:"Operating Room — Wheelchair",type:"transport",index:2,field:"wheelchair"},
+  {id:"transport_or_st",group:"Transport",label:"Operating Room — Stretcher",type:"transport",index:2,field:"stretcher"},
+
+  {id:"conduction_discharged",group:"Conductions",label:"Discharged",type:"conduction",index:0},
+  {id:"conduction_expired",group:"Conductions",label:"Expired",type:"conduction",index:1},
+  {id:"conduction_transferred",group:"Conductions",label:"Transferred",type:"conduction",index:2}
+];
+
+let currentShift="am";
+let currentView="daily";
+let state=freshState();
+let supabaseClient=null,cloudEnabled=false,cloudConfigured=false,currentUser=null;
+let lastMonthlyRows=[];
+let lastMonthlyRecords=[];
+
+function freshShift(){
+  return {main:{},monitor:{},transport:{},conduction:{},naDuty:"",complaint:"",
+    lifesavingCheckedBy:"",equipmentCheckedBy:"",verifiedBy:""};
+}
+function freshState(){
+  return {area:"9TH MW",date:new Date().toISOString().slice(0,10),preparedBy:"",employeeId:"",facility:"",
+    shifts:{am:freshShift(),pm:freshShift(),night:freshShift()},updatedAt:null};
+}
+function mainIndicators(shift){return shift==="night"?MAIN_NIGHT:MAIN_BASE}
+function keySafe(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")}
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
+function val(path,fallback=""){
+  let o=state;for(const p of path.split("."))o=o?.[p];return o??fallback;
+}
+function setPath(path,value){
+  const parts=path.split(".");let o=state;
+  for(let i=0;i<parts.length-1;i++){if(!o[parts[i]])o[parts[i]]={};o=o[parts[i]]}
+  o[parts.at(-1)]=value;
+}
+function isFilled(v){return v!==undefined&&v!==null&&String(v).trim()!==""}
+function isNA(v){
+  if(!isFilled(v))return false;
+  return /^(n\s*\/?\s*a|not\s+applicable)$/i.test(String(v).trim());
+}
+function toNumber(v){
+  if(!isFilled(v)||isNA(v))return null;
+  const n=Number(String(v).replace(/,/g,"").trim());
+  return Number.isFinite(n)?n:null;
+}
+function fmtNumber(n){
+  if(n===null||n===undefined||!Number.isFinite(n))return "—";
+  return Number.isInteger(n)?String(n):n.toFixed(1).replace(/\.0$/,"");
+}
+
+const NURSE_ASSIGNED_KEY=keySafe("Nurse assigned");
+
+function parseAssignedNurses(value){
+  // One nurse per room is recommended. If two nurses share a room, separate names with a semicolon.
+  return String(value||"").split(/[;\n]+/).map(s=>s.trim()).filter(Boolean);
+}
+function assignedNursesForRoom(sh,room){
+  return parseAssignedNurses(sh?.main?.[NURSE_ASSIGNED_KEY]?.[room]);
+}
+function assignedNurseNames(sh){
+  const names=[];
+  for(const room of ROOMS) names.push(...assignedNursesForRoom(sh,room));
+  return [...new Set(names)];
+}
+function roomDocumentationScore(sh,shift,room){
+  const indicators=mainIndicators(shift).filter(ind=>keySafe(ind)!==NURSE_ASSIGNED_KEY);
+  if(!indicators.length)return 0;
+  let done=0;
+  for(const ind of indicators){
+    if(isFilled(sh?.main?.[keySafe(ind)]?.[room]))done++;
+  }
+  return Math.round((done/indicators.length)*100);
+}
+
+function renderShift(shift){
+  const mainRows=mainIndicators(shift).map(ind=>{
+    const k=keySafe(ind);
+    const isNurseAssigned=k===NURSE_ASSIGNED_KEY;
+    return `<tr class="${isNurseAssigned?"nurse-assigned-row":""}"><td>${esc(ind)}${isNurseAssigned?'<div class="hint">Names here are used automatically for monthly nurse tracking.</div>':""}</td>${ROOMS.map(r=>`<td><input class="cell-input" data-path="shifts.${shift}.main.${k}.${r}" value="${esc(val(`shifts.${shift}.main.${k}.${r}`))}" ${isNurseAssigned?'placeholder="Nurse name" title="Use a semicolon if two nurses share one room."':""}></td>`).join("")}
+      <td><input class="cell-input remarks" data-path="shifts.${shift}.main.${k}.remarks" value="${esc(val(`shifts.${shift}.main.${k}.remarks`))}"></td></tr>`
+  }).join("");
+
+  const monitorRows=MONITORING.map((m,i)=>`<tr>
+    <td>${esc(m.indicator)}</td>
+    <td><input class="cell-input" data-path="shifts.${shift}.monitor.m${i}.patients" value="${esc(val(`shifts.${shift}.monitor.m${i}.patients`))}"></td>
+    <td>${esc(m.monitor)}</td>
+    <td><input class="cell-input" data-path="shifts.${shift}.monitor.m${i}.q1" value="${esc(val(`shifts.${shift}.monitor.m${i}.q1`))}"></td>
+    <td><input class="cell-input" data-path="shifts.${shift}.monitor.m${i}.q4" value="${esc(val(`shifts.${shift}.monitor.m${i}.q4`))}"></td>
+    <td><input class="cell-input" data-path="shifts.${shift}.monitor.m${i}.q8" value="${esc(val(`shifts.${shift}.monitor.m${i}.q8`))}"></td>
+    <td><input class="cell-input remarks" data-path="shifts.${shift}.monitor.m${i}.remarks" value="${esc(val(`shifts.${shift}.monitor.m${i}.remarks`))}"></td>
+  </tr>`).join("");
+
+  const transportRows=TRANSPORT.map((name,i)=>`<tr><td>${name}</td>
+    <td><input class="cell-input" data-path="shifts.${shift}.transport.t${i}.wheelchair" value="${esc(val(`shifts.${shift}.transport.t${i}.wheelchair`))}"></td>
+    <td><input class="cell-input" data-path="shifts.${shift}.transport.t${i}.stretcher" value="${esc(val(`shifts.${shift}.transport.t${i}.stretcher`))}"></td>
+    <td><input class="cell-input remarks" data-path="shifts.${shift}.transport.t${i}.delay" value="${esc(val(`shifts.${shift}.transport.t${i}.delay`))}"></td></tr>`).join("");
+
+  const conductionRows=CONDUCTION.map((name,i)=>`<tr><td>${name}</td>
+    <td><input class="cell-input" data-path="shifts.${shift}.conduction.c${i}.count" value="${esc(val(`shifts.${shift}.conduction.c${i}.count`))}"></td></tr>`).join("");
+
+  return `<div class="card">
+      <div class="tracking-card" style="grid-template-columns:1fr">
+        <div><strong>Automatic nurse tracking:</strong> enter each nurse's name in the <strong>Nurse assigned</strong> row under the room(s) assigned to them.
+        The monthly dashboard will calculate that nurse's room-based documentation progress automatically. If two nurses share one room, separate their names with a semicolon.</div>
+      </div>
+      <div class="card-head"><h2>${SHIFT_LABEL[shift]} — 9th Floor</h2><span class="hint">Rooms 901–906</span></div>
+      <div class="table-wrap"><table class="ui-table"><thead><tr><th>Indicators</th>${ROOMS.map(r=>`<th>${r}</th>`).join("")}<th>Remarks</th></tr></thead>
+      <tbody>${mainRows}</tbody></table></div>
+    </div>
+
+    <div class="card"><div class="card-head"><h3>Patient Care / Monitoring</h3></div>
+      <div class="table-wrap"><table class="ui-table"><thead><tr><th>Indicators</th><th># of Patients</th><th>Monitoring</th><th>Q1</th><th>Q4</th><th>Q8</th><th>Remarks</th></tr></thead>
+      <tbody>${monitorRows}</tbody></table></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card"><div class="card-head"><h3>Transport</h3></div><div class="table-wrap">
+        <table class="ui-table" style="min-width:600px"><thead><tr><th>Destination</th><th>Wheelchair</th><th>Stretcher</th><th>Cause of Delay</th></tr></thead><tbody>${transportRows}</tbody></table>
+      </div></div>
+      <div class="card"><div class="card-head"><h3>Conductions</h3></div><div class="table-wrap">
+        <table class="ui-table" style="min-width:390px"><thead><tr><th>Conduction</th><th># of Patients</th></tr></thead><tbody>${conductionRows}</tbody></table>
+      </div><div class="pad"><div class="field"><label>${shift==="night"?"Nursing Assistant Name":"Nursing Assistant on Duty"}</label>
+        <input class="control" data-path="shifts.${shift}.naDuty" value="${esc(val(`shifts.${shift}.naDuty`))}"></div></div></div>
+    </div>
+
+    <div class="card"><div class="card-head"><h3>Complaint / Verification</h3></div><div class="pad">
+      <div class="field" style="margin-bottom:10px"><label>Complaint</label><textarea class="control" data-path="shifts.${shift}.complaint">${esc(val(`shifts.${shift}.complaint`))}</textarea></div>
+      <div class="checks">
+        <div class="field"><label>${shift==="am"?"E-cart / Lifesaving checked by":"E-chart / Lifesaving checked by"}</label><input class="control" data-path="shifts.${shift}.lifesavingCheckedBy" value="${esc(val(`shifts.${shift}.lifesavingCheckedBy`))}"></div>
+        <div class="field"><label>Equipment and supply checked by</label><input class="control" data-path="shifts.${shift}.equipmentCheckedBy" value="${esc(val(`shifts.${shift}.equipmentCheckedBy`))}"></div>
+        <div class="field"><label>Verified by</label><input class="control" data-path="shifts.${shift}.verifiedBy" value="${esc(val(`shifts.${shift}.verifiedBy`))}"></div>
+      </div>
+    </div></div>`;
+}
+
+function render(){
+  document.getElementById("shiftContainer").innerHTML=renderShift(currentShift);
+  document.querySelectorAll("#shiftContainer [data-path]").forEach(el=>el.addEventListener("input",e=>{
+    setPath(el.dataset.path,e.target.value);
+  }));
+  document.querySelectorAll(".shift-tab").forEach(b=>b.classList.toggle("active",b.dataset.shift===currentShift));
+  syncMetaToUI();
+}
+function syncMetaToUI(){
+  document.getElementById("area").value=state.area||"9TH MW";
+  document.getElementById("logDate").value=state.date||new Date().toISOString().slice(0,10);
+  document.getElementById("preparedBy").value=state.preparedBy||"";
+  document.getElementById("employeeId").value=state.employeeId||"";
+  document.getElementById("facility").value=state.facility||"";
+}
+function readMeta(){
+  state.area=document.getElementById("area").value.trim()||"9TH MW";
+  state.date=document.getElementById("logDate").value;
+  state.preparedBy=document.getElementById("preparedBy").value.trim();
+  state.employeeId=document.getElementById("employeeId").value.trim();
+  state.facility=document.getElementById("facility").value.trim();
+}
+function switchShift(s){readMeta();currentShift=s;render();window.scrollTo({top:0,behavior:"smooth"})}
+function switchView(v){
+  currentView=v;
+  document.getElementById("dailyView").style.display=v==="daily"?"block":"none";
+  document.getElementById("reportView").style.display=v==="report"?"block":"none";
+  document.getElementById("dailyViewTab").classList.toggle("active",v==="daily");
+  document.getElementById("reportViewTab").classList.toggle("active",v==="report");
+  if(v==="report")loadMonthlyReport();
+}
+
+function localKeyFor(s=state){
+  const area=(s.area||"9TH MW").replace(/\s+/g,"_");
+  return `dailyCompliance:${area}:${s.date}`;
+}
+function areaKey(area){return String(area||"9TH MW").trim().toLowerCase()}
+function dbRowToState(row){
+  return {
+    area:row.area||"9TH MW",date:row.log_date||row.date,preparedBy:row.prepared_by||"",
+    employeeId:row.employee_id||"",facility:row.facility||"",shifts:row.shifts||{},updatedAt:row.updated_at||null
+  };
+}
+function setAppAccess(allowed){
+  document.getElementById("authCard").classList.toggle("hidden",allowed);
+  document.getElementById("mainTabs").classList.toggle("hidden",!allowed);
+  document.querySelectorAll(".data-action").forEach(el=>el.classList.toggle("hidden",!allowed));
+  document.getElementById("dailyView").style.display=allowed&&currentView==="daily"?"block":"none";
+  document.getElementById("reportView").style.display=allowed&&currentView==="report"?"block":"none";
+}
+async function applySession(session){
+  currentUser=session?.user||null;
+  cloudEnabled=Boolean(currentUser&&supabaseClient);
+  document.getElementById("cloudSetup").classList.add("hidden");
+  document.getElementById("authUser").classList.toggle("hidden",!currentUser);
+  document.getElementById("logoutBtn").classList.toggle("hidden",!currentUser);
+  document.getElementById("authUser").textContent=currentUser?.email||"Signed in";
+  setAppAccess(Boolean(currentUser));
+  setStatus(Boolean(currentUser),currentUser?"Cloud connected":"Sign in required");
+  if(currentUser)await loadDaily(true);
+}
+async function initCloud(){
+  const cfg=window.APP_CONFIG||{};
+  const url=String(cfg.SUPABASE_URL||"").trim();
+  const key=String(cfg.SUPABASE_ANON_KEY||"").trim();
+  cloudConfigured=/^https:\/\/.+\.supabase\.co$/i.test(url)&&key&&!key.includes("PASTE_");
+  if(!cloudConfigured){
+    document.getElementById("cloudSetup").classList.remove("hidden");
+    setStatus(false,"Local mode — setup needed");setAppAccess(true);return;
+  }
+  try{
+    supabaseClient=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error)throw error;
+    await applySession(data.session);
+    supabaseClient.auth.onAuthStateChange((_event,session)=>setTimeout(()=>applySession(session),0));
+  }catch(e){
+    console.error(e);cloudEnabled=false;setStatus(false,"Cloud unavailable");setAppAccess(true);
+    document.getElementById("cloudSetup").classList.remove("hidden");
+    document.getElementById("cloudSetup").innerHTML="<strong>Supabase could not be reached.</strong> You can continue in local mode and try again after checking the internet connection and <code>config.js</code>.";
+    toast("Cloud connection failed; local saving still works.");
+  }
+}
+function setStatus(online,text){
+  const el=document.getElementById("syncStatus");el.classList.toggle("online",online);el.querySelector("span:last-child").textContent=text;
+}
+async function signInUser(event){
+  event.preventDefault();
+  if(!supabaseClient)return;
+  const email=document.getElementById("loginEmail").value.trim();
+  const password=document.getElementById("loginPassword").value;
+  const btn=document.getElementById("loginBtn"),message=document.getElementById("authMessage");
+  btn.disabled=true;btn.textContent="Signing in…";message.textContent="";
+  const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+  btn.disabled=false;btn.textContent="Sign in";
+  if(error)message.textContent=error.message;
+}
+async function signOutUser(){
+  if(!supabaseClient)return;
+  const {error}=await supabaseClient.auth.signOut();
+  if(error)toast(error.message);else toast("Signed out safely.");
+}
+async function saveLog(){
+  readMeta();state.updatedAt=new Date().toISOString();
+  localStorage.setItem(localKeyFor(),JSON.stringify(state));
+  const assigned=assignedNurseNames(state.shifts[currentShift]);
+  if(!assigned.length)toast("Saved. Enter nurse names in the Nurse assigned row so their progress can be tracked monthly.");
+
+  if(cloudEnabled&&supabaseClient){
+    try{
+      const {error}=await supabaseClient.rpc("save_compliance_shift",{
+        p_area:state.area,p_log_date:state.date,p_prepared_by:state.preparedBy,
+        p_employee_id:state.employeeId,p_facility:state.facility,p_shift:currentShift,
+        p_shift_data:state.shifts[currentShift]
+      });
+      if(error)throw error;
+      toast("Current shift saved locally and online.");return;
+    }catch(e){console.error(e);toast("Saved locally. Cloud sync failed.");return}
+  }
+  if(assigned.length)toast("Current shift saved on this device.");
+}
+async function loadDaily(silent=false){
+  readMeta();
+  const localLoad=()=>{
+    const raw=localStorage.getItem(localKeyFor());
+    if(!raw){if(!silent)toast("No saved daily log found for this area and date.");return}
+    state=normalizeState(JSON.parse(raw));render();if(!silent)toast("Daily log loaded from this device.");
+  };
+  if(cloudEnabled&&supabaseClient){
+    try{
+      const {data,error}=await supabaseClient.from("daily_compliance_logs").select("*")
+        .eq("area_key",areaKey(state.area)).eq("log_date",state.date).maybeSingle();
+      if(error)throw error;
+      if(data){
+        state=normalizeState(dbRowToState(data));localStorage.setItem(localKeyFor(),JSON.stringify(state));render();if(!silent)toast("Daily log loaded from cloud.");
+      }else localLoad();
+    }catch(e){console.error(e);localLoad()}
+  }else localLoad();
+}
+function normalizeState(data){
+  const base=freshState();
+  return {...base,...data,shifts:{
+    am:{...freshShift(),...(data.shifts?.am||{})},
+    pm:{...freshShift(),...(data.shifts?.pm||{})},
+    night:{...freshShift(),...(data.shifts?.night||{})}
+  }};
+}
+function duplicatePrevious(){
+  const i=SHIFTS.indexOf(currentShift);if(i<1){toast("AM shift has no previous shift in this daily form.");return}
+  const prev=SHIFTS[i-1];if(!confirm(`Copy ${SHIFT_LABEL[prev]} entries into ${SHIFT_LABEL[currentShift]}?`))return;
+  state.shifts[currentShift]=JSON.parse(JSON.stringify(state.shifts[prev]));
+  state.shifts[currentShift].main=state.shifts[currentShift].main||{};
+  state.shifts[currentShift].main[NURSE_ASSIGNED_KEY]={remarks:""};
+  render();toast(`Copied ${SHIFT_LABEL[prev]} data. Enter the nurses in the Nurse assigned row for the new shift.`);
+}
+
+function rowHasAny(obj){return obj&&Object.values(obj).some(isFilled)}
+function shiftHasAnyData(sh){
+  return Object.keys(sh?.main||{}).length||Object.keys(sh?.monitor||{}).length||
+    isFilled(sh?.naDuty)||isFilled(sh?.lifesavingCheckedBy)||isFilled(sh?.equipmentCheckedBy)||isFilled(sh?.verifiedBy);
+}
+function scoreClass(score){return score>=90?"score-good":score>=70?"score-warn":"score-bad"}
+function scoreStatus(score){return score>=90?"Complete":score>=70?"Partial":"Needs attention"}
+
+async function getMonthlyRecords(month,area){
+  const map=new Map();
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);if(!k?.startsWith("dailyCompliance:"))continue;
+    try{
+      const d=normalizeState(JSON.parse(localStorage.getItem(k)));
+      if(d.date?.startsWith(month)&&(d.area||"").trim().toLowerCase()===area.trim().toLowerCase())map.set(d.date,d);
+    }catch(e){}
+  }
+  if(cloudEnabled&&supabaseClient){
+    try{
+      const [y,m]=month.split("-").map(Number);
+      const lastDay=new Date(y,m,0).getDate();
+      const start=`${month}-01`,end=`${month}-${String(lastDay).padStart(2,"0")}`;
+      const {data,error}=await supabaseClient.from("daily_compliance_logs")
+        .select("area,log_date,prepared_by,employee_id,facility,shifts,updated_at")
+        .eq("area_key",areaKey(area)).gte("log_date",start).lte("log_date",end).order("log_date");
+      if(error)throw error;
+      for(const row of data||[]){
+        const d=normalizeState(dbRowToState(row));
+        if((d.area||"").trim().toLowerCase()===area.trim().toLowerCase())map.set(d.date,d);
+      }
+    }catch(e){console.error(e);toast("Monthly cloud records could not be loaded; showing available local records.")}
+  }
+  return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+async function loadMonthlyReport(){
+  const month=document.getElementById("reportMonth").value||new Date().toISOString().slice(0,7);
+  const area=document.getElementById("reportArea").value.trim()||"9TH MW";
+  const nurseFilter=document.getElementById("reportNurse").value;
+  const records=await getMonthlyRecords(month,area);
+  lastMonthlyRecords=records;
+  let rows=[];
+  for(const rec of records){
+    for(const shift of SHIFTS){
+      const sh=rec.shifts?.[shift]||freshShift();
+      if(!shiftHasAnyData(sh))continue;
+      for(const room of ROOMS){
+        const nurses=assignedNursesForRoom(sh,room);
+        if(!nurses.length)continue;
+        const score=roomDocumentationScore(sh,shift,room);
+        for(const nurse of nurses){
+          rows.push({date:rec.date,shift,room,nurse,score,status:scoreStatus(score)});
+        }
+      }
+    }
+  }
+  lastMonthlyRows=rows;
+  updateNurseFilter(rows,nurseFilter);
+  renderMonthly(rows,document.getElementById("reportNurse").value);
+}
+function updateNurseFilter(rows,keep){
+  const select=document.getElementById("reportNurse");
+  const names=[...new Set(rows.map(r=>r.nurse))].sort((a,b)=>a.localeCompare(b));
+  select.innerHTML='<option value="">All nurses</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  if(names.includes(keep))select.value=keep;
+  select.onchange=()=>renderMonthly(lastMonthlyRows,select.value);
+}
+function renderMonthly(allRows,filter){
+  const rows=filter?allRows.filter(r=>r.nurse===filter):allRows;
+  const named=[...new Set(rows.map(r=>r.nurse))];
+  const avg=rows.length?Math.round(rows.reduce((s,r)=>s+r.score,0)/rows.length):0;
+  document.getElementById("metricNurses").textContent=named.length;
+  document.getElementById("metricLogs").textContent=rows.length;
+  document.getElementById("metricAverage").textContent=avg+"%";
+  document.getElementById("metricComplete").textContent=rows.filter(r=>r.score>=90).length;
+
+  const groups={};
+  for(const r of rows){
+    if(!groups[r.nurse])groups[r.nurse]=[];
+    groups[r.nurse].push(r);
+  }
+  const summary=Object.entries(groups).map(([n,arr])=>{
+    arr.sort((a,b)=>a.date.localeCompare(b.date));
+    const a=Math.round(arr.reduce((s,r)=>s+r.score,0)/arr.length);
+    const first=arr[0]?.score??0,last=arr.at(-1)?.score??0;
+    return {nurse:n,logs:arr.length,avg:a,complete:arr.filter(r=>r.score>=90).length,partial:arr.filter(r=>r.score>=70&&r.score<90).length,
+      attention:arr.filter(r=>r.score<70).length,latest:arr.at(-1)?.date||"",trend:last-first};
+  }).sort((a,b)=>b.avg-a.avg||a.nurse.localeCompare(b.nurse));
+
+  const sumTable=document.getElementById("nurseSummaryTable");
+  if(!summary.length)sumTable.innerHTML=`<tbody><tr><td class="empty">No saved shift records found for this month.</td></tr></tbody>`;
+  else sumTable.innerHTML=`<thead><tr><th>Nurse</th><th>Room assignments</th><th>Average</th><th>Complete</th><th>Partial</th><th>Needs attention</th><th>Progress</th><th>Latest log</th></tr></thead><tbody>`+
+    summary.map(s=>`<tr><td><strong>${esc(s.nurse)}</strong></td><td>${s.logs}</td><td><span class="score-pill ${scoreClass(s.avg)}">${s.avg}%</span></td>
+      <td>${s.complete}</td><td>${s.partial}</td><td>${s.attention}</td><td>${s.trend>0?"+":""}${s.trend} pts</td><td>${formatDate(s.latest)}</td></tr>`).join("")+`</tbody>`;
+
+  const detail=document.getElementById("dailyDetailTable");
+  if(!rows.length)detail.innerHTML=`<tbody><tr><td class="empty">No daily detail available.</td></tr></tbody>`;
+  else detail.innerHTML=`<thead><tr><th>Date</th><th>Shift</th><th>Room</th><th>Nurse assigned</th><th>Documentation</th><th>Status</th></tr></thead><tbody>`+
+    rows.sort((a,b)=>a.date.localeCompare(b.date)||SHIFTS.indexOf(a.shift)-SHIFTS.indexOf(b.shift)||a.room.localeCompare(b.room)).map(r=>`<tr>
+      <td>${formatDate(r.date)}</td><td>${SHIFT_LABEL[r.shift]}</td><td>${r.room}</td><td>${esc(r.nurse)}</td>
+      <td><span class="score-pill ${scoreClass(r.score)}">${r.score}%</span></td><td>${r.status}</td></tr>`).join("")+`</tbody>`;
+
+  drawBarChart("nurseChart",summary.map(s=>({label:s.nurse,value:s.avg})),100);
+  const dayGroups={};for(const r of rows){(dayGroups[r.date]??=[]).push(r.score)}
+  const dayData=Object.entries(dayGroups).sort().map(([d,a])=>({label:String(Number(d.slice(-2))),value:Math.round(a.reduce((x,y)=>x+y,0)/a.length)}));
+  drawLineChart("dailyChart",dayData,100);
+  renderClinicalTrends(lastMonthlyRecords,filter);
+}
+
+function valuesForTrendDef(rec,shift,def,nurseFilter){
+  const sh=rec.shifts?.[shift]||freshShift();
+  const out=[];
+  if(def.type==="room"){
+    for(const room of ROOMS){
+      if(nurseFilter&&!assignedNursesForRoom(sh,room).includes(nurseFilter))continue;
+      let value="";
+      for(const k of def.keys||[]){
+        const candidate=sh.main?.[k]?.[room];
+        if(isFilled(candidate)){value=candidate;break}
+      }
+      if(isFilled(value))out.push(value);
+    }
+  }else if(def.type==="monitorPatients"){
+    const v=sh.monitor?.[`m${def.index}`]?.patients;if(isFilled(v))out.push(v);
+  }else if(def.type==="monitorQs"){
+    const o=sh.monitor?.[`m${def.index}`]||{};for(const f of ["q1","q4","q8"])if(isFilled(o[f]))out.push(o[f]);
+  }else if(def.type==="transport"){
+    const v=sh.transport?.[`t${def.index}`]?.[def.field];if(isFilled(v))out.push(v);
+  }else if(def.type==="conduction"){
+    const v=sh.conduction?.[`c${def.index}`]?.count;if(isFilled(v))out.push(v);
+  }
+  return out;
+}
+
+function seriesForTrendDef(records,def,nurseFilter){
+  return records.map(rec=>{
+    let total=0,numericEntries=0,na=0,other=0;
+    for(const shift of SHIFTS){
+      for(const v of valuesForTrendDef(rec,shift,def,nurseFilter)){
+        if(isNA(v)){na++;continue}
+        const n=toNumber(v);
+        if(n!==null){total+=n;numericEntries++}else if(isFilled(v))other++;
+      }
+    }
+    return {date:rec.date,value:numericEntries?total:null,na,numericEntries,other};
+  });
+}
+
+function trendStats(series){
+  const numeric=series.filter(x=>x.value!==null);
+  const total=numeric.reduce((s,x)=>s+x.value,0);
+  const avg=numeric.length?total/numeric.length:null;
+  const first=numeric[0]?.value??null,last=numeric.at(-1)?.value??null;
+  const delta=numeric.length>=2?last-first:null;
+  return {total,avg,activeDays:numeric.length,na:series.reduce((s,x)=>s+x.na,0),delta};
+}
+
+function trendText(delta){
+  if(delta===null)return '<span class="trend-flat">—</span>';
+  if(delta>0)return `<span class="trend-up">↑ +${fmtNumber(delta)}</span>`;
+  if(delta<0)return `<span class="trend-down">↓ ${fmtNumber(delta)}</span>`;
+  return '<span class="trend-flat">→ 0</span>';
+}
+
+function populateTrendMetricSelect(){
+  const sel=document.getElementById("trendMetric");if(!sel)return;
+  const keep=sel.value;let lastGroup="";
+  sel.innerHTML=TREND_DEFS.map(d=>{
+    const groupStart=d.group!==lastGroup;lastGroup=d.group;
+    return `${groupStart?`<option disabled>── ${esc(d.group)} ──</option>`:""}<option value="${d.id}">${esc(d.label)}</option>`;
+  }).join("");
+  if(TREND_DEFS.some(d=>d.id===keep))sel.value=keep;else sel.value=TREND_DEFS[0]?.id||"";
+  sel.onchange=()=>renderSelectedClinicalTrend(lastMonthlyRecords,document.getElementById("reportNurse").value);
+}
+
+function renderClinicalTrends(records,nurseFilter){
+  populateTrendMetricSelect();
+  const summaries=TREND_DEFS.map(def=>({def,series:seriesForTrendDef(records,def,nurseFilter)})).map(x=>({...x,stats:trendStats(x.series)}));
+
+  const table=document.getElementById("clinicalTrendSummaryTable");
+  if(!records.length){
+    table.innerHTML='<tbody><tr><td class="empty">No saved records found for the selected month.</td></tr></tbody>';
+  }else{
+    table.innerHTML='<thead><tr><th>Category</th><th>Metric</th><th>Monthly total</th><th>Avg / active day</th><th>Active days</th><th>Trend (first → last)</th></tr></thead><tbody>'+
+      summaries.map(({def,stats})=>`<tr><td>${esc(def.group)}</td><td><strong>${esc(def.label)}</strong></td><td>${fmtNumber(stats.total)}</td><td>${fmtNumber(stats.avg)}</td><td>${stats.activeDays}</td><td>${trendText(stats.delta)}</td></tr>`).join('')+'</tbody>';
+  }
+  renderSelectedClinicalTrend(records,nurseFilter);
+  renderNursingAssistantTracking(records);
+}
+
+function renderSelectedClinicalTrend(records,nurseFilter){
+  const id=document.getElementById("trendMetric")?.value||TREND_DEFS[0]?.id;
+  const def=TREND_DEFS.find(d=>d.id===id)||TREND_DEFS[0];
+  if(!def)return;
+  const series=seriesForTrendDef(records,def,nurseFilter);
+  const stats=trendStats(series);
+  document.getElementById("activityTrendTitle").textContent=`${def.group}: ${def.label}`;
+  drawClinicalLineChart("activityTrendChart",series,def.label);
+  const t=document.getElementById("selectedTrendTable");
+  if(!records.length)t.innerHTML='<tbody><tr><td class="empty">No daily trend available.</td></tr></tbody>';
+  else t.innerHTML='<thead><tr><th>Date</th><th>Daily total</th><th>Numeric entries</th></tr></thead><tbody>'+series.map(x=>`<tr><td>${formatDate(x.date)}</td><td>${x.value===null?'<span class="trend-flat">—</span>':fmtNumber(x.value)}</td><td>${x.numericEntries}</td></tr>`).join('')+`<tr><td><strong>MONTH</strong></td><td><strong>${fmtNumber(stats.total)}</strong></td><td>${series.reduce((s,x)=>s+x.numericEntries,0)}</td></tr></tbody>`;
+}
+
+function parseNursingAssistants(value){
+  return String(value||"").split(/[;\n]+/).map(s=>s.trim()).filter(Boolean);
+}
+
+function nursingAssistantDutyRows(records){
+  const rows=[];
+  for(const rec of records){
+    for(const shift of SHIFTS){
+      const names=parseNursingAssistants(rec.shifts?.[shift]?.naDuty);
+      for(const name of names)rows.push({date:rec.date,shift,name});
+    }
+  }
+  return rows;
+}
+
+function renderNursingAssistantTracking(records){
+  const rows=nursingAssistantDutyRows(records);
+  const unique=[...new Set(rows.map(r=>r.name))];
+  const metric=document.getElementById("metricNursingAssistants");
+  if(metric)metric.textContent=unique.length;
+
+  const dayMap=new Map(records.map(r=>[r.date,0]));
+  for(const r of rows)dayMap.set(r.date,(dayMap.get(r.date)||0)+1);
+  const data=[...dayMap].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,value])=>({date,value}));
+  drawCountLineChart("nursingAssistantTrendChart",data,"Nursing Assistant duty entries");
+
+  const groups={};
+  for(const r of rows){
+    if(!groups[r.name])groups[r.name]=[];
+    groups[r.name].push(r);
+  }
+  const summary=Object.entries(groups).map(([name,arr])=>({
+    name,
+    shifts:arr.length,
+    days:new Set(arr.map(r=>r.date)).size,
+    am:arr.filter(r=>r.shift==="am").length,
+    pm:arr.filter(r=>r.shift==="pm").length,
+    night:arr.filter(r=>r.shift==="night").length,
+    latest:arr.slice().sort((a,b)=>a.date.localeCompare(b.date)).at(-1)?.date||""
+  })).sort((a,b)=>b.shifts-a.shifts||a.name.localeCompare(b.name));
+
+  const table=document.getElementById("nursingAssistantSummaryTable");
+  if(!table)return;
+  if(!summary.length){
+    table.innerHTML='<tbody><tr><td class="empty">No Nursing Assistant duty entries found for this month.</td></tr></tbody>';
+  }else{
+    table.innerHTML='<thead><tr><th>Nursing Assistant</th><th>Total duty entries</th><th>Days covered</th><th>AM</th><th>PM</th><th>Night</th><th>Latest duty</th></tr></thead><tbody>'+summary.map(s=>`<tr><td><strong>${esc(s.name)}</strong></td><td>${s.shifts}</td><td>${s.days}</td><td>${s.am}</td><td>${s.pm}</td><td>${s.night}</td><td>${formatDate(s.latest)}</td></tr>`).join('')+'</tbody>';
+  }
+}
+
+function drawClinicalLineChart(id,data,label){
+  const el=document.getElementById(id);
+  const numeric=data.filter(d=>d.value!==null);
+  if(!data.length){el.innerHTML='<div class="empty">No monthly data to graph.</div>';return}
+  if(!numeric.length){
+    el.innerHTML='<div class="empty">No numeric values recorded for this metric.</div>';return
+  }
+  const w=700,h=280,p={l:55,r:18,t:20,b:42},cw=w-p.l-p.r,ch=h-p.t-p.b;
+  const maxVal=Math.max(1,...numeric.map(d=>d.value));
+  const yMax=Math.ceil(maxVal*1.15)||1;
+  const pts=data.map((d,i)=>({x:p.l+(data.length===1?cw/2:i*cw/(data.length-1)),y:d.value===null?null:p.t+ch-(d.value/yMax)*ch,...d}));
+  let s=`<svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)} trend">`;
+  for(let i=0;i<=4;i++){const y=p.t+ch-(i/4)*ch,v=(i/4)*yMax;s+=`<line x1="${p.l}" y1="${y}" x2="${w-p.r}" y2="${y}" stroke="#e1e6ec"/><text x="${p.l-8}" y="${y+4}" text-anchor="end" font-size="10" fill="#667085">${fmtNumber(v)}</text>`}
+  let seg=[];
+  const flush=()=>{if(seg.length>1)s+=`<polyline fill="none" stroke="#1e5fae" stroke-width="3" points="${seg.map(q=>`${q.x},${q.y}`).join(' ')}"/>`;seg=[]};
+  pts.forEach(d=>{if(d.y===null){flush()}else seg.push(d)});flush();
+  pts.forEach((d,i)=>{if(d.y!==null){s+=`<circle cx="${d.x}" cy="${d.y}" r="4" fill="#1e5fae"/><text x="${d.x}" y="${d.y-8}" text-anchor="middle" font-size="10" font-weight="700">${fmtNumber(d.value)}</text>`}if(data.length<=16||i%2===0)s+=`<text x="${d.x}" y="${p.t+ch+18}" text-anchor="middle" font-size="10" fill="#475467">${Number(d.date.slice(-2))}</text>`});
+  s+=`<text x="${p.l+cw/2}" y="${h-4}" text-anchor="middle" font-size="11" fill="#667085">Day of month</text></svg>`;el.innerHTML=s;
+}
+
+function drawCountLineChart(id,data,label){
+  const el=document.getElementById(id);
+  if(!data.length){el.innerHTML='<div class="empty">No Nursing Assistant data to graph.</div>';return}
+  const w=700,h=280,p={l:48,r:18,t:20,b:42},cw=w-p.l-p.r,ch=h-p.t-p.b,maxVal=Math.max(1,...data.map(d=>d.value));
+  let s=`<svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)} trend">`;
+  for(let i=0;i<=4;i++){const y=p.t+ch-(i/4)*ch,v=Math.round((i/4)*maxVal);s+=`<line x1="${p.l}" y1="${y}" x2="${w-p.r}" y2="${y}" stroke="#e1e6ec"/><text x="${p.l-8}" y="${y+4}" text-anchor="end" font-size="10" fill="#667085">${v}</text>`}
+  const pts=data.map((d,i)=>({x:p.l+(data.length===1?cw/2:i*cw/(data.length-1)),y:p.t+ch-(d.value/maxVal)*ch,...d}));
+  s+=`<polyline fill="none" stroke="#1e5fae" stroke-width="3" points="${pts.map(q=>`${q.x},${q.y}`).join(' ')}"/>`;
+  pts.forEach((d,i)=>{s+=`<circle cx="${d.x}" cy="${d.y}" r="4" fill="#1e5fae"/><text x="${d.x}" y="${d.y-8}" text-anchor="middle" font-size="10" font-weight="700">${d.value}</text>`;if(data.length<=16||i%2===0)s+=`<text x="${d.x}" y="${p.t+ch+18}" text-anchor="middle" font-size="10" fill="#475467">${Number(d.date.slice(-2))}</text>`});
+  s+=`<text x="${p.l+cw/2}" y="${h-4}" text-anchor="middle" font-size="11" fill="#667085">Day of month</text></svg>`;el.innerHTML=s;
+}
+
+function drawBarChart(id,data,max=100){
+  const el=document.getElementById(id);
+  if(!data.length){el.innerHTML='<div class="empty">No nurse data to graph.</div>';return}
+  const w=700,h=280,p={l:55,r:18,t:15,b:70};const chartW=w-p.l-p.r,chartH=h-p.t-p.b;
+  const gap=12,bw=Math.max(18,(chartW/data.length)-gap);
+  let s=`<svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Average documentation by nurse">`;
+  for(let i=0;i<=5;i++){const y=p.t+chartH-(i/5)*chartH;const v=i*20;s+=`<line x1="${p.l}" y1="${y}" x2="${w-p.r}" y2="${y}" stroke="#e1e6ec"/><text x="${p.l-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#667085">${v}%</text>`}
+  data.forEach((d,i)=>{const x=p.l+i*(chartW/data.length)+gap/2;const bh=(d.value/max)*chartH,y=p.t+chartH-bh;
+    const label=d.label.length>14?d.label.slice(0,13)+"…":d.label;
+    s+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="#1e5fae"/><text x="${x+bw/2}" y="${y-5}" text-anchor="middle" font-size="11" font-weight="700">${d.value}%</text>
+      <text x="${x+bw/2}" y="${p.t+chartH+17}" text-anchor="end" transform="rotate(-35 ${x+bw/2} ${p.t+chartH+17})" font-size="10" fill="#475467">${esc(label)}</text>`});
+  s+=`</svg>`;el.innerHTML=s;
+}
+function drawLineChart(id,data,max=100){
+  const el=document.getElementById(id);
+  if(!data.length){el.innerHTML='<div class="empty">No daily trend data to graph.</div>';return}
+  const w=700,h=280,p={l:55,r:18,t:15,b:40},cw=w-p.l-p.r,ch=h-p.t-p.b;
+  let s=`<svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Daily documentation trend">`;
+  for(let i=0;i<=5;i++){const y=p.t+ch-(i/5)*ch;s+=`<line x1="${p.l}" y1="${y}" x2="${w-p.r}" y2="${y}" stroke="#e1e6ec"/><text x="${p.l-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#667085">${i*20}%</text>`}
+  const pts=data.map((d,i)=>({x:p.l+(data.length===1?cw/2:i*cw/(data.length-1)),y:p.t+ch-(d.value/max)*ch,...d}));
+  s+=`<polyline fill="none" stroke="#1e5fae" stroke-width="3" points="${pts.map(p=>`${p.x},${p.y}`).join(" ")}"/>`;
+  pts.forEach((d,i)=>{s+=`<circle cx="${d.x}" cy="${d.y}" r="4" fill="#1e5fae"/><text x="${d.x}" y="${d.y-8}" text-anchor="middle" font-size="10" font-weight="700">${d.value}%</text>`;
+    if(data.length<=16||i%2===0)s+=`<text x="${d.x}" y="${p.t+ch+18}" text-anchor="middle" font-size="10" fill="#475467">${d.label}</text>`});
+  s+=`<text x="${p.l+cw/2}" y="${h-4}" text-anchor="middle" font-size="11" fill="#667085">Day of month</text></svg>`;el.innerHTML=s;
+}
+function formatDate(iso){
+  if(!iso)return"";const [y,m,d]=iso.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+}
+
+/* ---------- Exact print layout based on the supplied Word form ---------- */
+function pMainRows(shift){
+  return mainIndicators(shift).map(ind=>{
+    const k=keySafe(ind),obj=state.shifts[shift].main?.[k]||{};
+    return `<tr><td class="indicator">${esc(ind)}</td>${ROOMS.map(r=>`<td class="center">${esc(obj[r]||"")}</td>`).join("")}<td>${esc(obj.remarks||"")}</td></tr>`;
+  }).join("");
+}
+function pMonitoringRows(shift){
+  const sh=state.shifts[shift];
+  return MONITORING.map((m,i)=>{const o=sh.monitor?.[`m${i}`]||{};
+    return `<tr><td class="indicator">${m.indicator}</td><td class="center">${esc(o.patients||"")}</td><td class="center">${m.monitor}</td>
+      <td class="center">${esc(o.q1||"")}</td><td class="center">${esc(o.q4||"")}</td><td class="center">${esc(o.q8||"")}</td><td>${esc(o.remarks||"")}</td></tr>`}).join("");
+}
+function pTransportRows(shift){
+  const sh=state.shifts[shift];
+  return TRANSPORT.map((name,i)=>{const t=sh.transport?.[`t${i}`]||{},c=sh.conduction?.[`c${i}`]||{};
+    return `<tr><td class="indicator">${name}</td><td class="center">${esc(t.wheelchair||"")}</td><td class="center">${esc(t.stretcher||"")}</td>
+      <td>${esc(t.delay||"")}</td><td>${CONDUCTION[i]}</td><td class="center">${esc(c.count||"")}</td></tr>`}).join("")+
+      `<tr><td class="indicator">${shift==="night"?"Nursing Assistant Name":"Nursing Assistant on Duty"}</td><td colspan="5">${esc(sh.naDuty||"")}</td></tr>`;
+}
+function printShiftBlock(shift){
+  const fill=shift==="am"?"am-fill":shift==="pm"?"pm-fill":"night-fill";
+  return `<table class="print-table">
+    <colgroup><col style="width:48.5%">${ROOMS.map(()=>'<col style="width:6.55%">').join("")}<col style="width:12.2%"></colgroup>
+    <tr><th class="shift-head ${fill}" colspan="8">${SHIFT_PRINT[shift]}</th></tr>
+    <tr><th>INDICATORS</th>${ROOMS.map(r=>`<th>${r}</th>`).join("")}<th>REMARKS</th></tr>
+    ${pMainRows(shift)}
+    <tr><th class="${fill}" colspan="8">NURSING ASSISTANT (NA)</th></tr>
+  </table>
+  <table class="print-table">
+    <colgroup><col style="width:29%"><col style="width:25%"><col style="width:15.5%"><col style="width:5.2%"><col style="width:5.8%"><col style="width:5.8%"><col style="width:13.7%"></colgroup>
+    <tr><th>INDICATORS</th><th># OF PATIENTS</th><th>MONITORING</th><th>Q1</th><th>Q4</th><th>Q8</th><th>REMARKS</th></tr>
+    ${pMonitoringRows(shift)}
+  </table>
+  <table class="print-table">
+    <colgroup><col style="width:29%"><col style="width:14%"><col style="width:10.5%"><col style="width:21.5%"><col style="width:15%"><col style="width:10%"></colgroup>
+    <tr class="${fill}"><th>TRANSPORT</th><th>WHEELCHAIR</th><th>STRECHER</th><th>CAUSE OF DELAY</th><th>CONDUCTIONS</th><th>${shift==="night"?"# of Pt":"# OF PT"}</th></tr>
+    ${pTransportRows(shift)}
+  </table>
+  ${printVerification(shift)}`;
+}
+function printVerification(shift){
+  const sh=state.shifts[shift];const eLabel=shift==="am"?"E-cart/ Lifesaving checked by:":"E-chart/ Lifesaving checked by:";
+  const nurseExtra=shift==="am"?'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Nurse':"";
+  const naExtra=shift==="am"?'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; NA':"";
+  return `<div class="print-notes">
+    <div class="print-complaint">COMPLAINT <span class="line-fill" style="width:84%">${esc(sh.complaint||"")}</span></div>
+    <div class="full-line"></div>
+    <div class="check-row"><div class="check-left">${eLabel} <span class="line-fill" style="width:36%">${esc(sh.lifesavingCheckedBy||"")}</span>${nurseExtra}</div>
+      <div class="check-right"></div></div>
+    <div class="check-row"><div class="check-left">Equipment and supply checked by:<span class="line-fill" style="width:30%">${esc(sh.equipmentCheckedBy||"")}</span>${naExtra}</div>
+      <div class="check-right">VERIFIED BY: <span class="line-fill" style="width:42%">${esc(sh.verifiedBy||"")}</span></div></div>
+  </div>`;
+}
+function buildPrintSheets(){
+  readMeta();
+  const d=formatPrintDate(state.date);
+  document.getElementById("printSheets").innerHTML=`
+    <section class="print-page">
+      <div class="print-title">DAILY COMPLIANCE LOG</div>
+      <div class="print-meta"><span>Area:&nbsp;&nbsp;&nbsp;&nbsp; 9<sup>TH</sup> MW</span><span>Date: ${d}</span></div>
+      ${printShiftBlock("am")}
+      <div class="print-spacer"></div>
+      ${printShiftBlock("pm")}
+    </section>
+    <section class="print-page">
+      <div class="print-meta" style="margin-top:2mm;margin-bottom:14mm"><span>Area: 9<sup>TH</sup> MW</span><span>Date: ${d}</span></div>
+      ${printShiftBlock("night")}
+    </section>`;
+}
+function formatPrintDate(iso){
+  if(!iso)return"";const [y,m,d]=iso.split("-").map(Number);
+  return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}).toUpperCase();
+}
+function printDaily(){buildPrintSheets();document.body.classList.add("print-daily");window.print()}
+function printMonthly(){document.body.classList.add("print-report");window.print()}
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-daily","print-report"));
+
+let toastTimer;
+function toast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2800)}
+
+document.getElementById("area").addEventListener("input",e=>state.area=e.target.value);
+document.getElementById("logDate").addEventListener("input",e=>state.date=e.target.value);
+document.getElementById("preparedBy").addEventListener("input",e=>state.preparedBy=e.target.value);
+document.getElementById("employeeId").addEventListener("input",e=>state.employeeId=e.target.value);
+document.getElementById("facility").addEventListener("input",e=>state.facility=e.target.value);
+
+(function boot(){
+  const today=new Date().toISOString();
+  state.date=today.slice(0,10);
+  document.getElementById("reportMonth").value=today.slice(0,7);
+  populateTrendMetricSelect();
+  render();initCloud();
+})();
+</script>
+</body>
+</html>
